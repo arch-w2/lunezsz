@@ -1,0 +1,146 @@
+pcall(function() game:GetService("StarterGui"):SetCore("SendNotification",{Title="BARTEROS",Text="Cargado",Duration=4}) end)
+local H=game:GetService("HttpService") local T=game:GetService("TeleportService") local lp=game:GetService("Players").LocalPlayer
+local C=Color3.new local bg=C(.06,.06,.08) local panel=C(.09,.09,.12) local card=C(.12,.12,.16) local line=C(.22,.22,.28) local text=C(.94,.94,.97) local sub=C(.55,.55,.62) local accent=C(.35,.55,1) local green=C(.2,.85,.4) local red=C(.85,.25,.3) local gold=C(1,.8,.2) local purple=C(.7,.4,1)
+local sp=task and task.spawn or spawn local sl=task and task.wait or wait
+local function nt(t,x) pcall(function() game:GetService("StarterGui"):SetCore("SendNotification",{Title=t,Text=tostring(x),Duration=3}) end) end
+local function corner(o,r) local c=Instance.new("UICorner") c.CornerRadius=UDim.new(0,r or 8) c.Parent=o end
+local function stroke(o,col,t) local s=Instance.new("UIStroke") s.Color=col s.Thickness=t or 1 s.Parent=o end
+local g=Instance.new("ScreenGui") g.Parent=lp.PlayerGui g.Name="BarterosWindStyle" g.ResetOnSpawn=false
+local win=Instance.new("Frame") win.Parent=g win.Size=UDim2.new(0,360,0,440) win.Position=UDim2.new(.5,0,.5,0) win.AnchorPoint=Vector2.new(.5,.5) win.BackgroundColor3=bg corner(win,14) stroke(win,line,1)
+local top=Instance.new("Frame") top.Parent=win top.Size=UDim2.new(1,0,0,64) top.BackgroundColor3=panel corner(top,14)
+local title=Instance.new("TextLabel") title.Parent=top title.Size=UDim2.new(1,-24,0,22) title.Position=UDim2.new(0,12,0,10) title.BackgroundTransparency=1 title.TextColor3=text title.Text="BARTEROS  |  LIVE ITEM" title.TextSize=15 title.Font=Enum.Font.GothamBold
+local subtitle=Instance.new("TextLabel") subtitle.Parent=top subtitle.Size=UDim2.new(1,-24,0,16) subtitle.Position=UDim2.new(0,12,0,34) subtitle.BackgroundTransparency=1 subtitle.TextColor3=sub subtitle.Text="WindUI style / Delta native" subtitle.TextSize=10 subtitle.Font=Enum.Font.Gotham
+local dot=Instance.new("Frame") dot.Parent=top dot.Size=UDim2.new(0,8,0,8) dot.Position=UDim2.new(1,-18,0,25) dot.BackgroundColor3=red corner(dot,4)
+local st=Instance.new("TextLabel") st.Parent=top st.Size=UDim2.new(0,150,0,16) st.Position=UDim2.new(1,-170,0,21) st.BackgroundTransparency=1 st.TextColor3=sub st.Text="WS OFF | items 0" st.TextSize=9
+local fd=Instance.new("ScrollingFrame") fd.Parent=win fd.Size=UDim2.new(1,-24,1,-128) fd.Position=UDim2.new(0,12,0,74) fd.BackgroundColor3=bg fd.ScrollBarThickness=3 corner(fd,10)
+local function mkBtn(txt,x,w,col)
+ local b=Instance.new("TextButton") b.Parent=win b.Size=UDim2.new(0,w,0,36) b.Position=UDim2.new(0,x,1,-46) b.BackgroundColor3=col b.TextColor3=text b.Text=txt b.TextSize=12 b.Font=Enum.Font.GothamBold corner(b,9) stroke(b,line,1) return b
+end
+local jb=mkBtn("JOIN",12,160,accent) local rf=mkBtn("REFRESH",188,160,panel)
+local items,rows,cache={},{},{}
+local chosen,gen,state=nil,0,"OFF"
+
+local function joinServer(e)
+ if type(e)~="table" then nt("BARTEROS","Selecciona un servidor primero") return end
+ local placeId=tonumber(e.pl) or game.PlaceId
+ local serverId=tostring(e.live or e.id or "")
+ if serverId=="" or #serverId<8 then
+  nt("BARTEROS","ID de servidor no valido")
+  return
+ end
+ if not placeId or placeId<=0 then
+  nt("BARTEROS","PlaceId no valido")
+  return
+ end
+ nt("BARTEROS","Conectando al servidor...")
+ local ok,err=pcall(function()
+  T:TeleportToPlaceInstance(placeId,serverId,lp)
+ end)
+ if not ok then
+  nt("BARTEROS","No se pudo iniciar: "..tostring(err))
+ end
+end
+
+pcall(function()
+ T.TeleportInitFailed:Connect(function(player,result,message)
+  if player==lp then
+   nt("BARTEROS","Fallo al entrar: "..tostring(message or result))
+  end
+ end)
+end)
+local ch="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" local B={} for i=1,#ch do B[ch:sub(i,i)]=i-1 end
+local function dec(s)
+ s=tostring(s or ""):gsub("[^%w%+%=%/]","") local r=#s%4 if r==2 then s=s.."==" elseif r==3 then s=s.."=" elseif r==1 then s=s.."===" end
+ local o={} local i=1 while i<=#s and s:sub(i,i)~="=" do local n=(B[s:sub(i,i)] or 0)*262144+(B[s:sub(i+1,i+1)] or 0)*4096+(B[s:sub(i+2,i+2)] or 0)*64+(B[s:sub(i+3,i+3)] or 0)
+  o[#o+1]=string.char(math.floor(n/65536)%256) if s:sub(i+1,i+1)~="=" then o[#o+1]=string.char(math.floor(n/256)%256) if s:sub(i+2,i+2)~="=" then o[#o+1]=string.char(n%256) end end i=i+4 end return table.concat(o)
+end
+local function jid(s)
+ s=tostring(s or "") if s:match("^%x+-%x+-%x+-%x+-%x+$") then return s end
+ local b=dec(s) if #b>=16 then local h={} for i=1,16 do h[i]=string.format("%02x",string.byte(b,i)) end local x=table.concat(h) return x:sub(1,8).."-"..x:sub(9,12).."-"..x:sub(13,16).."-"..x:sub(17,20).."-"..x:sub(21,32) end
+ b=dec(s:reverse()) if #b>=16 then local h={} for i=1,16 do h[i]=string.format("%02x",string.byte(b,i)) end local x=table.concat(h) return x:sub(1,8).."-"..x:sub(9,12).."-"..x:sub(13,16).."-"..x:sub(17,20).."-"..x:sub(21,32) end
+end
+local function jd(s) local o,d=pcall(function() return H:JSONDecode(s) end) if o and type(d)=="table" then return d end end
+local function je(t) local o,b=pcall(function() return H:JSONEncode(t) end) if o then return b end end
+local function rq(u,b)
+ local f=(type(getgenv)=="function" and getgenv().request) or (type(syn)=="table" and syn.request) or http_request or request
+ if type(f)~="function" then return nil end
+ local q={Url=u,Method=b and "POST" or "GET",Headers={["Content-Type"]="application/json"}} if b then q.Body=b end
+ local o,r=pcall(f,q) if not o then return nil end
+ if type(r)=="table" then return r.Body or r.body end if type(r)=="string" then return r end
+end
+local function on(o,n,f) local o2,e=pcall(function() return o[n] end) if not o2 or not e then return end if type(e)=="function" then pcall(e,f) elseif (type(e)=="table" or type(e)=="userdata") and type(e.Connect)=="function" then pcall(e.Connect,e,f) end end
+local function draw()
+ for _,r in ipairs(rows) do pcall(function() r:Destroy() end) end rows={}
+ local n=0
+ for _,e in ipairs(items) do if n<12 and cache[tostring(e.who):lower()] then
+  local r=Instance.new("Frame") r.Parent=fd r.Size=UDim2.new(1,-4,0,48) r.Position=UDim2.new(0,0,0,n*52) r.BackgroundColor3=card corner(r,9) stroke(r,line,1) rows[#rows+1]=r
+  local bar=Instance.new("Frame") bar.Parent=r bar.Size=UDim2.new(0,3,1,-12) bar.Position=UDim2.new(0,0,0,6) bar.BackgroundColor3=(tostring(e.rar):lower():find("leg",1,true) and gold) or (tostring(e.rar):lower():find("omega",1,true) and purple) or accent corner(bar,2)
+  local a=Instance.new("TextLabel") a.Parent=r a.Size=UDim2.new(1,-48,0,16) a.Position=UDim2.new(0,10,0,5) a.BackgroundTransparency=1 a.TextColor3=bar.BackgroundColor3 a.Text=tostring(e.name).." ["..tostring(e.rar).."]" a.TextSize=11 a.Font=Enum.Font.GothamBold
+  local b=Instance.new("TextLabel") b.Parent=r b.Size=UDim2.new(1,-48,0,12) b.Position=UDim2.new(0,10,0,21) b.BackgroundTransparency=1 b.TextColor3=sub b.Text=tostring(e.who) b.TextSize=9
+  local c=Instance.new("TextLabel") c.Parent=r c.Size=UDim2.new(1,-48,0,12) c.Position=UDim2.new(0,10,0,34) c.BackgroundTransparency=1 c.TextColor3=green c.Text=tostring(e.server) c.TextSize=9
+  local btn=Instance.new("TextButton") btn.Parent=r btn.Size=UDim2.new(0,42,0,26) btn.Position=UDim2.new(1,-50,0,11) btn.BackgroundColor3=green btn.TextColor3=bg btn.Text="JOIN" btn.TextSize=9 btn.Font=Enum.Font.GothamBold corner(btn,7)
+  btn.MouseButton1Click:Connect(function()
+   chosen=e
+   joinServer(e)
+  end)
+  n=n+1
+ end end
+ dot.BackgroundColor3=state=="ON" and green or red
+ st.Text="WS "..state.." | items "..#items.." | verdes "..n
+ fd.CanvasSize=UDim2.new(0,0,0,math.max(n*52,1))
+end
+local function check()
+ local names,need={},{}
+ for _,e in ipairs(items) do local w=tostring(e.who or ""):lower() if w~="" and not need[w] then need[w]=true names[#names+1]=tostring(e.who) end end
+ if #names==0 then return end
+ sp(function()
+  local raw=rq("https://users.roblox.com/v1/usernames/users",je({usernames=names,excludeBannedUsers=true})) if not raw then return end
+  local p=jd(raw) if not p or type(p.data)~="table" then return end
+  local byId,ids={},{}
+  for _,u in ipairs(p.data) do if type(u)=="table" then local nm=tostring(u.name or ""):lower() byId[tonumber(u.id)]=nm ids[#ids+1]=tonumber(u.id) end end
+  raw=rq("https://presence.roblox.com/v1/presence/users",je({userIds=ids})) if not raw then return end
+  p=jd(raw) if not p or type(p.userPresences)~="table" then return end
+  for _,pr in ipairs(p.userPresences) do local nm=byId[tonumber(pr.userId)] if nm then local jid2=tostring(pr.gameId or "") local ok=(#jid2>=8 and not jid2:find("^00000000%-0000%-0000%-0000%-000000000000$")) cache[nm]=ok for _,e in ipairs(items) do if tostring(e.who):lower()==nm then e.live=jid2 e.pl=tonumber(pr.placeId) or e.pl end end end end
+  pcall(draw)
+ end)
+end
+local function add(r)
+ local sv=tostring(r.server or "") local rar=tostring(r.rarity or "") local low=sv:lower() local rr=rar:lower()
+ if low:find("plus",1,true) or rr:find("air",1,true) or rr:find("drop",1,true) or rr:find("aidrop",1,true) then return end
+ local id=jid(r.jobId) if not id then return end
+ local pl=tonumber(sv:match("%((%d+)%)")) or game.PlaceId
+ local key=tostring(r.item):lower().."|"..low.."|"..id for _,e in ipairs(items) do if e.key==key then return end end
+ if #items>=24 then table.remove(items,1) end
+ items[#items+1]={key=key,name=tostring(r.item),rar=rar,server=sv,who=tostring(r.target or ""),id=id,pl=pl}
+ local good=rr:find("leg",1,true) or rr:find("omega",1,true) or rr:find("myth",1,true) or rr:find("god",1,true) or rr:find("secret",1,true)
+ if good then nt(rr:find("leg",1,true) and "LEGENDARIO" or "ARMA BUENA",tostring(r.item).." ["..rar.."] | "..tostring(r.target)) end
+end
+local function handle(m)
+ local p
+ if type(m)=="string" then p=jd(m)
+ elseif type(m)=="table" then if type(m.data)=="table" then p=m else local s=m.message or m.Message or m.data if type(s)=="string" then p=jd(s) elseif type(s)=="table" then p=s end end
+ elseif type(m)=="userdata" then local o,s=pcall(function() return m.message or m.Message or m.data end) if o and type(s)=="string" then p=jd(s) end end
+ if not p then return end
+ local d=p.data or p local a,c=d.attributes,d.columns if type(a)~="table" or type(c)~="table" then return end
+ for _,v in pairs(c) do if type(v)=="table" then local r={} for i,k in pairs(a) do r[k]=v[i] end add(r) end end
+ pcall(draw) sp(check)
+end
+local function connect()
+ gen=gen+1 local my=gen local W=(type(syn)=="table" and (syn.WebSocket or syn.websocket or syn.Websocket)) or WebSocket
+ local ws
+ if type(W)=="function" then local o,x=pcall(W,"wss://api.boblox-script.com/block-spin/items-snipe/ws") if o then ws=x end
+ elseif type(W)=="table" then for _,k in ipairs({"connect","Connect","new","New"}) do if type(W[k])=="function" then local o,x=pcall(W[k],"wss://api.boblox-script.com/block-spin/items-snipe/ws") if o and x then ws=x break end end end end
+ if not ws then state="OFF" pcall(draw) sp(function() sl(2) connect() end) return end
+ state="ON" pcall(draw)
+ on(ws,"OnMessage",function(a,b) if my~=gen then return end local m=(type(a)=="string" or type(a)=="table" or type(a)=="userdata") and a or b handle(m) end)
+ on(ws,"OnClose",function() if my~=gen then return end sp(function() sl(2) connect() end) end)
+end
+jb.MouseButton1Click:Connect(function()
+ if chosen then
+  joinServer(chosen)
+ else
+  nt("BARTEROS","Toca JOIN en un objeto primero")
+ end
+end)
+rf.MouseButton1Click:Connect(function() gen=gen+1 items={} rows={} cache={} chosen=nil nt("BARTEROS","Refrescando") pcall(draw) sp(function() sl(.2) connect() end) end)
+nt("BARTEROS","LISTO") pcall(draw) connect()
